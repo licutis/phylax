@@ -63,6 +63,11 @@ object AlarmSoundPlayer {
                 return
             }
             if (audioManager == null) return
+            if (followsRinger(appContext) && audioManager.ringerMode != AudioManager.RINGER_MODE_NORMAL) {
+                // Vibrate/silent: the channel still vibrates (or not) per the ringer; no tone.
+                Log.d(TAG, "Alert sound skipped: ringer mode ${audioManager.ringerMode}")
+                return
+            }
             try {
                 acquireAudioFocus(audioManager)
                 startPlayback(appContext, choice)
@@ -188,5 +193,11 @@ object AlarmSoundPlayer {
      *   - any URI string    => MediaPlayer plays that URI through STREAM_ALARM
      */
     const val PREF_ALERT_SOUND_URI = "notify_alert_sound_uri"
+
+    /** When true, the alert tone plays only in normal ringer mode (off = always ring, the default). */
+    const val PREF_FOLLOW_RINGER = "notify_alert_follow_ringer"
+
+    private fun followsRinger(context: Context) =
+        PreferenceManager.getDefaultSharedPreferences(context).getBoolean(PREF_FOLLOW_RINGER, false)
     const val SILENT_SENTINEL = "silent"
 }

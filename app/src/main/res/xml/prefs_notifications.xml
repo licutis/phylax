@@ -160,6 +160,15 @@
             android:summary="Tap to choose ringtone, system sound, or silent"
             android:dependency="notifications_enabled" />
 
+        <SwitchPreferenceCompat
+            android:key="notify_alert_follow_ringer"
+            android:icon="@drawable/ic_notif_volume_up"
+            android:title="Alert sound follows ringer mode"
+            android:summaryOn="Vibrate or silent mode: no alert sound"
+            android:summaryOff="Alert sound plays even in vibrate or silent mode"
+            android:defaultValue="false"
+            android:dependency="notifications_enabled" />
+
     </PreferenceCategory>
 
     <PreferenceCategory
