@@ -2,7 +2,9 @@ package com.asksakis.freegate.push
 
 import com.asksakis.freegate.notifications.AlertFilter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Contract v1 between the phylax-fcm-server relay and the app. */
@@ -45,5 +47,34 @@ class FcmReviewTest {
     fun `malformed or missing payload is ignored`() {
         assertNull(FcmReview.toAlert(data("{not json")))
         assertNull(FcmReview.toAlert(mapOf("v" to "1", "kind" to "review")))
+    }
+
+    @Test
+    fun `enrichment keys parse flag, description, claim event id, and folded face or plate`() {
+        val enriched = """
+            {"type":"new","after":{"id":"1726000000.123-abc","camera":"driveway0","severity":"alert",
+             "start_time":1726000000.1,"sub_label":"Alice","recognized_license_plate":"ABC-1234",
+             "data":{"objects":["person"],"zones":["drive"],"detections":["1726000000.1-evt"]}}}
+        """.trimIndent()
+        val msg = data(enriched) + mapOf(
+            "enriched" to "1",
+            "description" to "Alice walks up to the front door.",
+            "enrich_event_id" to "1726000000.1-evt2",
+        )
+        val alert = FcmReview.toAlert(msg)!!
+        assertEquals("Alice", alert.subLabel)
+        assertEquals("ABC-1234", alert.plate)
+        assertTrue(FcmReview.isEnrichment(msg))
+        assertEquals("Alice walks up to the front door.", FcmReview.description(msg))
+        assertEquals("1726000000.1-evt2", FcmReview.enrichEventId(msg))
+    }
+
+    @Test
+    fun `absent or blank enrichment keys stay false or null`() {
+        val plain = data(alertReview)
+        assertFalse(FcmReview.isEnrichment(plain))
+        assertFalse(FcmReview.isEnrichment(plain + mapOf("enriched" to "0")))
+        assertNull(FcmReview.description(plain + mapOf("description" to "   ")))
+        assertNull(FcmReview.enrichEventId(plain + mapOf("enrich_event_id" to "")))
     }
 }

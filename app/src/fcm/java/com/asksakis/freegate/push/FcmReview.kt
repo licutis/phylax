@@ -14,6 +14,9 @@ object FcmReview {
     const val KIND_REVIEW = "review"
     const val KEY_PAYLOAD = "payload"
     const val KEY_ALSO = "also"
+    const val KEY_ENRICHED = "enriched"
+    const val KEY_DESCRIPTION = "description"
+    const val KEY_ENRICH_EVENT_ID = "enrich_event_id"
 
     private val passAll = AlertFilter(
         allowAlerts = true,
@@ -35,6 +38,20 @@ object FcmReview {
             emptyList()
         }
     }
+
+    /** True when this push is a silent in-place enrichment update from `tracked_object_update`. */
+    fun isEnrichment(data: Map<String, String>): Boolean = data[KEY_ENRICHED] == "1"
+
+    /** Optional Frigate-generated description carried on an enrichment (or merged-after-enrichment) push. */
+    fun description(data: Map<String, String>): String? =
+        data[KEY_DESCRIPTION]?.takeIf { it.isNotBlank() }
+
+    /**
+     * Set only on the first enrichment that claims a review: the tracked-object id whose
+     * thumbnail should replace the initial review snapshot so text and picture agree.
+     */
+    fun enrichEventId(data: Map<String, String>): String? =
+        data[KEY_ENRICH_EVENT_ID]?.takeIf { it.isNotBlank() }
 
     /** Null for an unknown version/kind or a payload the parser rejects. */
     fun toAlert(data: Map<String, String>): AlertFilter.Alert? {

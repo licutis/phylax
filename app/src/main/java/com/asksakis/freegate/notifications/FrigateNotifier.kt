@@ -86,14 +86,13 @@ class FrigateNotifier(private val context: Context) {
             AlertFilter.Severity.DETECTION -> CHANNEL_DETECTIONS
         }
         val title = buildTitle(alert)
-        val subtitle = buildSubtitle(alert).let { base ->
-            if (alsoSeenOn.isEmpty()) base
-            else "$base\nAlso seen on: " +
-                alsoSeenOn.joinToString(", ") { com.asksakis.freegate.utils.FrigateNameFormatter.pretty(it) }
-        }
+        val alsoLine = if (alsoSeenOn.isEmpty()) null
+        else "Also seen on: " +
+            alsoSeenOn.joinToString(", ") { com.asksakis.freegate.utils.FrigateNameFormatter.pretty(it) }
+        val baseSubtitle = buildSubtitle(alert)
         // Collapsed row shows the first line only; the expanded view (BigText / BigPicture
         // summary) shows the full body.
-        val collapsedLine = subtitle.substringBefore('\n')
+        val collapsedLine = baseSubtitle.substringBefore('\n')
         // A description takes the whole expanded body rather than being appended to it. The
         // summary area of a BigPicture notification is two lines, and on a real device the
         // severity line plus the speed and attributes line already fill both, so an appended
@@ -101,7 +100,8 @@ class FrigateNotifier(private val context: Context) {
         // the least useful of the three: the time is already in the notification header, the
         // severity is carried by the channel and the sound, and a sentence about what the
         // object is doing usually states the speed and the attributes in passing anyway.
-        val expandedBody = description?.takeIf { it.isNotBlank() } ?: subtitle
+        val baseExpanded = description?.takeIf { it.isNotBlank() } ?: baseSubtitle
+        val expandedBody = if (alsoLine == null) baseExpanded else "$baseExpanded\n$alsoLine"
 
         // Both alerts and detections now come from the reviews topic, so `alert.id`
         // is always a review id — route everyone to /review. (Pre-reviews-only

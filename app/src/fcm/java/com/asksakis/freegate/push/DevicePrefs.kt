@@ -23,6 +23,7 @@ object DevicePrefs {
         "notify_labels", "notify_labels_total",
         "notify_cooldown_global", "notify_cooldown_camera",
         FrigateAlertService.PREF_LISTENING_SINCE_MS,
+        FrigateAlertService.PREF_ENRICH_NOTIFICATIONS,
         CameraMuteStore.KEY, CameraMuteStore.KEY_GROUP_CAMERAS,
         CameraRules.KEY_RULES, CameraRules.KEY_GROUPS,
     )
@@ -57,6 +58,7 @@ object DevicePrefs {
             .put("cooldown_camera_sec", v1.get("cooldown_camera_sec"))
             .put("listening_since", v1.get("listening_since"))
             .put("muted", v1.get("muted"))
+            .put("enrich_updates", v1.get("enrich_updates"))
             .put("overlap_groups", overlap)
     }
 
@@ -73,6 +75,7 @@ object DevicePrefs {
         val cooldownCamera: String?,
         val listeningSinceMs: Long,
         val mutedUntilMs: Map<String, Long>,
+        val enrichUpdates: Boolean = false,
     )
 
     fun read(context: Context): Snapshot {
@@ -100,6 +103,8 @@ object DevicePrefs {
             cooldownCamera = prefs.getString("notify_cooldown_camera", "0"),
             listeningSinceMs = prefs.getLong(FrigateAlertService.PREF_LISTENING_SINCE_MS, 0L),
             mutedUntilMs = mutedUntil,
+            // Opt-in on the FCM flavor so names, plates and descriptions only traverse FCM when enabled.
+            enrichUpdates = prefs.getBoolean(FrigateAlertService.PREF_ENRICH_NOTIFICATIONS, false),
         )
     }
 
@@ -123,6 +128,7 @@ object DevicePrefs {
             .put("cooldown_global_sec", s.cooldownGlobal?.toIntOrNull() ?: 0)
             .put("cooldown_camera_sec", s.cooldownCamera?.toIntOrNull() ?: 0)
             .put("listening_since", s.listeningSinceMs / 1000.0)
+            .put("enrich_updates", s.enrichUpdates)
             .put(
                 "muted",
                 JSONArray(

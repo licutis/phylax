@@ -75,10 +75,14 @@ object PushBridge {
                 fragment.findPreference<androidx.preference.Preference>(it)?.isVisible = !rulesActive
             }
         }
-        // Recognition enrichment runs on the WebSocket listener, which is off in the push build.
-        fragment.findPreference<androidx.preference.Preference>(
+        // Opt-in on the push build: recognised names, plates and descriptions traverse FCM.
+        fragment.findPreference<androidx.preference.SwitchPreferenceCompat>(
             com.asksakis.freegate.notifications.FrigateAlertService.PREF_ENRICH_NOTIFICATIONS,
-        )?.isVisible = false
+        )?.apply {
+            val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+            if (!prefs.contains(key)) isChecked = false
+            summary = "Add a recognised name, plate or Frigate description via FCM once it arrives"
+        }
         fragment.findPreference<androidx.preference.Preference>("service_diagnostics")?.apply {
             summary = "Push registration, relay health, last push"
             setOnPreferenceClickListener {

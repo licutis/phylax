@@ -55,9 +55,14 @@ class CameraRulesTest {
         assertEquals("front", g.getString("name"))
         assertEquals(listOf("driveway0", "garage0"), g.getJSONArray("cameras").strings())
         assertEquals(30, g.getInt("window_sec"))
-        // cooldowns, listening_since and mutes carry over unchanged from v1
+        // cooldowns, listening_since, mutes and enrich_updates carry over unchanged from v1
         assertEquals(120, j.getInt("cooldown_global_sec"))
         assertEquals(0, j.getJSONArray("muted").length())
+        assertFalse(j.getBoolean("enrich_updates"))
+        assertTrue(
+            DevicePrefs.toJsonV2(DevicePrefsTest.defaults.copy(enrichUpdates = true), rules, groups)
+                .getBoolean("enrich_updates"),
+        )
     }
 
     @Test

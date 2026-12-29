@@ -40,8 +40,9 @@ class FrigateFcmService : FirebaseMessagingService() {
         }
 
         val also = FcmReview.alsoSeenOn(message.data)
-        if (also.isNotEmpty()) {
-            updateMerged(alert, also)
+        val isEnrichment = FcmReview.isEnrichment(message.data)
+        if (also.isNotEmpty() || isEnrichment) {
+            updateInPlace(alert, message.data, also)
             return
         }
 
@@ -78,16 +79,18 @@ class FrigateFcmService : FirebaseMessagingService() {
     }
 
     /**
-     * Overlap-group merge (plan D12): the relay re-sends the ORIGINAL review plus the cameras
-     * that also saw it. Update that notification in place (same id, setOnlyAlertOnce, so
-     * it stays silent) and keep the snapshot already shown instead of fetching it again. A
-     * notification the user already dismissed is not brought back.
+     * Silent in-place update for overlap-group merges and `tracked_object_update` enrichments:
+     * the relay re-sends the ORIGINAL review (with any folded face/plate/description/also fields).
+     * Update that notification in place (same id, setOnlyAlertOnce, so it stays silent) and keep
+     * the snapshot already shown—or queue a thumbnail swap on first enrichment claim so the
+     * picture matches the claiming object. A notification the user already dismissed is never
+     * brought back.
      */
-    private fun updateMerged(alert: AlertFilter.Alert, also: List<String>) {
+    private fun updateInPlace(alert: AlertFilter.Alert, data: Map<String, String>, also: List<String>) {
         val nm = getSystemService(android.app.NotificationManager::class.java)
         val active = nm.activeNotifications.firstOrNull { it.id == alert.id.hashCode() }
         if (active == null) {
-            Log.d(TAG, "Merge for ${alert.id}: notification already dismissed, not re-posting")
+            Log.d(TAG, "Update for ${alert.id}: notification already dismissed, not re-posting")
             return
         }
         val extras = active.notification.extras
@@ -95,8 +98,32 @@ class FrigateFcmService : FirebaseMessagingService() {
         val picture = extras.getParcelable<android.graphics.Bitmap>(android.app.Notification.EXTRA_PICTURE)
             ?: (extras.getParcelable<android.graphics.drawable.Icon>(android.app.Notification.EXTRA_PICTURE_ICON)
                 ?.loadDrawable(this) as? android.graphics.drawable.BitmapDrawable)?.bitmap
-        Log.d(TAG, "Merge into ${alert.id}: also seen on $also")
-        FrigateNotifier(this).notify(alert, tapAction(this), snapshot = picture, alsoSeenOn = also)
+        val description = FcmReview.description(data)
+        val enrichEventId = FcmReview.enrichEventId(data)
+        Log.d(
+            TAG,
+            "In-place update ${alert.id}: enriched=${FcmReview.isEnrichment(data)} also=$also claim=$enrichEventId",
+        )
+        val notifier = FrigateNotifier(this)
+        notifier.notify(
+            alert,
+            tapAction(this),
+            snapshot = picture,
+            description = description,
+            alsoSeenOn = also,
+        )
+        HomeWidgets.onAlert(this, alert, notifier.describeSubject(alert), picture)
+        val payload = data[FcmReview.KEY_PAYLOAD]
+        if (enrichEventId != null && payload != null) {
+            SnapshotRepostWorker.enqueue(
+                context = this,
+                payload = payload,
+                thumbnailPath = "/api/events/$enrichEventId/thumbnail.jpg",
+                description = description,
+                alsoRaw = data[FcmReview.KEY_ALSO],
+                keepExistingOnFailure = true,
+            )
+        }
     }
 
     companion object {

@@ -77,4 +77,10 @@ class DevicePrefsTest {
         assertEquals("backyard0", m.getJSONObject(0).getString("camera"))
         assertEquals(1_726_003_600.0, m.getJSONObject(0).getDouble("until"), 0.001)
     }
+
+    @Test
+    fun `enrich_updates defaults to false and forwards opt-in`() {
+        assertFalse(json(defaults).getBoolean("enrich_updates"))
+        assertTrue(json(defaults.copy(enrichUpdates = true)).getBoolean("enrich_updates"))
+    }
 }
