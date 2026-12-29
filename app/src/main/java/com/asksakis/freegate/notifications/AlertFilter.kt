@@ -7,6 +7,8 @@ import org.json.JSONObject
  * Decides whether an incoming Frigate WebSocket message should surface as a
  * user-visible notification. Pure data logic so it can be unit-tested without a device.
  */
+// Flat filter settings, one per user-facing preference; a wrapper type would only rename them.
+@Suppress("LongParameterList")
 class AlertFilter(
     private val allowAlerts: Boolean,
     private val allowDetections: Boolean,
@@ -34,6 +36,14 @@ class AlertFilter(
      * the gate.
      */
     private val listeningSinceSec: Double = 0.0,
+    /**
+     * Object labels (`person`, `dog`, …) the user wants notifications for. Same
+     * opened-or-not split as cameras: empty + never opened passes everything, empty after
+     * the picker was opened mutes everything, otherwise the review's `data.objects` must
+     * include at least one listed label.
+     */
+    private val labelAllowlist: Set<String> = emptySet(),
+    private val labelPickerOpened: Boolean = false,
 ) {
 
     /**
@@ -88,6 +98,8 @@ class AlertFilter(
                 cameraPickerOpened = prefs.getInt("notify_cameras_total", 0) > 0,
                 zoneAllowlist = prefs.getStringSet("notify_zones", emptySet()).orEmpty(),
                 zonePickerOpened = prefs.getInt("notify_zones_total", 0) > 0,
+                labelAllowlist = prefs.getStringSet("notify_labels", emptySet()).orEmpty(),
+                labelPickerOpened = prefs.getInt("notify_labels_total", 0) > 0,
                 listeningSinceSec = listeningSinceSec,
             )
         }
@@ -151,6 +163,10 @@ class AlertFilter(
             reject("zones-miss camera=$camera zones=$zones", topic); return null
         }
 
+        if (!labelsMatchAllowlist(extractLabels(after))) {
+            reject("labels-miss labels=${extractLabels(after)}", topic); return null
+        }
+
         return after
     }
 
@@ -209,6 +225,11 @@ class AlertFilter(
         val cameraZones = zoneAllowlist.filter { it.startsWith(prefix) }
         if (cameraZones.isEmpty()) return true // no zone filter configured for this camera
         return zones.any { z -> "$camera:$z" in cameraZones }
+    }
+
+    private fun labelsMatchAllowlist(labels: List<String>): Boolean {
+        if (labelAllowlist.isEmpty()) return !labelPickerOpened
+        return labels.any { it in labelAllowlist }
     }
 
     private fun readStringArray(arr: org.json.JSONArray?): List<String> {

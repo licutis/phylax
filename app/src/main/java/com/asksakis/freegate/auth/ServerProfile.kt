@@ -32,6 +32,8 @@ data class ServerProfile(
     val notifyZones: Set<String> = emptySet(),
     val notifyCamerasTotal: Int = 0,
     val notifyZonesTotal: Int = 0,
+    val notifyLabels: Set<String> = emptySet(),
+    val notifyLabelsTotal: Int = 0,
     /**
      * Per-server notification toggles. A typical setup is "home" with detections on
      * and "office" with alerts only — keeping these in the profile preserves each
@@ -70,6 +72,8 @@ data class ServerProfile(
         put("notify_zones", JSONArray(notifyZones.toList()))
         put("notify_cameras_total", notifyCamerasTotal)
         put("notify_zones_total", notifyZonesTotal)
+        put("notify_labels", JSONArray(notifyLabels.toList()))
+        put("notify_labels_total", notifyLabelsTotal)
         put("notify_alerts", notifyAlerts)
         put("notify_detections", notifyDetections)
         put("notify_cooldown_global", cooldownGlobalSec)
@@ -93,6 +97,8 @@ data class ServerProfile(
             notifyZones = jsonArrayToSet(json.optJSONArray("notify_zones")),
             notifyCamerasTotal = json.optInt("notify_cameras_total", 0),
             notifyZonesTotal = json.optInt("notify_zones_total", 0),
+            notifyLabels = jsonArrayToSet(json.optJSONArray("notify_labels")),
+            notifyLabelsTotal = json.optInt("notify_labels_total", 0),
             notifyAlerts = json.optBoolean("notify_alerts", true),
             notifyDetections = json.optBoolean("notify_detections", false),
             cooldownGlobalSec = json.optString("notify_cooldown_global", "0"),

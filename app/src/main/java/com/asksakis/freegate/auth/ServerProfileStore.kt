@@ -318,6 +318,8 @@ class ServerProfileStore private constructor(context: Context) {
             notifyZones = defaultPrefs.getStringSet("notify_zones", emptySet()).orEmpty().toSet(),
             notifyCamerasTotal = defaultPrefs.getInt("notify_cameras_total", 0),
             notifyZonesTotal = defaultPrefs.getInt("notify_zones_total", 0),
+            notifyLabels = defaultPrefs.getStringSet("notify_labels", emptySet()).orEmpty().toSet(),
+            notifyLabelsTotal = defaultPrefs.getInt("notify_labels_total", 0),
             notifyAlerts = defaultPrefs.getBoolean("notify_alerts", true),
             notifyDetections = defaultPrefs.getBoolean("notify_detections", false),
             cooldownGlobalSec = defaultPrefs.getString("notify_cooldown_global", "0") ?: "0",
@@ -338,6 +340,8 @@ class ServerProfileStore private constructor(context: Context) {
         editor.putStringSet("notify_zones", profile.notifyZones)
         editor.putInt("notify_cameras_total", profile.notifyCamerasTotal)
         editor.putInt("notify_zones_total", profile.notifyZonesTotal)
+        editor.putStringSet("notify_labels", profile.notifyLabels)
+        editor.putInt("notify_labels_total", profile.notifyLabelsTotal)
         editor.putBoolean("notify_alerts", profile.notifyAlerts)
         editor.putBoolean("notify_detections", profile.notifyDetections)
         editor.putString("notify_cooldown_global", profile.cooldownGlobalSec)

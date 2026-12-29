@@ -24,6 +24,28 @@ class FrigateConfigFetcher(context: Context) {
         fetchCamerasWithZones(baseUrl).keys.sorted()
 
     /**
+     * Every object label any camera tracks (`cameras.<name>.objects.track`, which Frigate
+     * returns fully resolved), sorted. Empty on auth/network/parse failure.
+     */
+    suspend fun fetchTrackedLabels(baseUrl: String): List<String> =
+        withContext(Dispatchers.IO) {
+            val body = fetchConfigBody(baseUrl) ?: return@withContext emptyList()
+            try {
+                val cameras = JSONObject(body).optJSONObject("cameras") ?: return@withContext emptyList()
+                val labels = sortedSetOf<String>()
+                for (name in cameras.keys()) {
+                    val track = cameras.optJSONObject(name)?.optJSONObject("objects")?.optJSONArray("track")
+                        ?: continue
+                    for (i in 0 until track.length()) track.optString(i).takeIf { it.isNotEmpty() }?.let(labels::add)
+                }
+                labels.toList()
+            } catch (e: org.json.JSONException) {
+                Log.e(TAG, "Labels parse failed: ${e.message}")
+                emptyList()
+            }
+        }
+
+    /**
      * Map of camera group name → ordered camera list, as declared in the Frigate
      * Web UI (stored in Frigate's internal SQLite, surfaced under `camera_groups`
      * in `/api/config`). Empty map if Frigate hasn't defined any groups, or on

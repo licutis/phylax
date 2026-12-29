@@ -43,6 +43,13 @@
             android:summary="All zones"
             android:dependency="notifications_enabled" />
 
+        <Preference
+            android:key="notify_labels"
+            android:icon="@drawable/ic_notif_detection"
+            android:title="Objects"
+            android:summary="All objects"
+            android:dependency="notifications_enabled" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

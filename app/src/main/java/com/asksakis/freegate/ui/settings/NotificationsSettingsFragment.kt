@@ -84,6 +84,7 @@ class NotificationsSettingsFragment : PreferenceFragmentCompat() {
         "notify_detections",
         "notify_cameras",
         "notify_zones",
+        "notify_labels",
         "notify_tap_action",
         // Toggling motion cameras must restart the service so the WS motion gate
         // (FrigateWsClient.motionEnabled) is re-read from the updated set.
@@ -103,6 +104,7 @@ class NotificationsSettingsFragment : PreferenceFragmentCompat() {
         "notify_detections",
         "notify_cameras",
         "notify_zones",
+        "notify_labels",
     )
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -124,6 +126,7 @@ class NotificationsSettingsFragment : PreferenceFragmentCompat() {
         setupDiagnosticsPreference()
         setupCameraFilterPreference()
         setupZoneFilterPreference()
+        setupLabelFilterPreference()
         setupMotionCamerasPreference()
         setupSoundPreferences()
     }
@@ -154,6 +157,11 @@ class NotificationsSettingsFragment : PreferenceFragmentCompat() {
             val selected = prefs.getStringSet("notify_zones", emptySet()).orEmpty()
             val total = prefs.getInt("notify_zones_total", 0)
             summary = filterSummary("zone", selected, total)
+        }
+        findPreference<Preference>("notify_labels")?.apply {
+            val selected = prefs.getStringSet("notify_labels", emptySet()).orEmpty()
+            val total = prefs.getInt("notify_labels_total", 0)
+            summary = filterSummary("object", selected, total)
         }
         findPreference<Preference>("motion_notify_cameras")?.apply {
             // Opt-in semantics: empty means off (not "all"), so a plain count reads clearer.
@@ -328,6 +336,15 @@ class NotificationsSettingsFragment : PreferenceFragmentCompat() {
         refreshFilterSummaries()
         pref.setOnPreferenceClickListener {
             findNavController().navigate(R.id.action_notifications_to_zones)
+            true
+        }
+    }
+
+    private fun setupLabelFilterPreference() {
+        val pref = findPreference<Preference>("notify_labels") ?: return
+        refreshFilterSummaries()
+        pref.setOnPreferenceClickListener {
+            findNavController().navigate(R.id.action_notifications_to_labels)
             true
         }
     }
