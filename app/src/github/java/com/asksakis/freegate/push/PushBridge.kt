@@ -13,5 +13,8 @@ object PushBridge {
     fun sync(context: Context, enabled: Boolean) = Unit
 
     @Suppress("UNUSED_PARAMETER")
+    fun decorateNotificationSettings(fragment: androidx.preference.PreferenceFragmentCompat) = Unit
+
+    @Suppress("UNUSED_PARAMETER")
     fun onMutesChanged(context: Context) = Unit
 }

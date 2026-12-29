@@ -129,6 +129,7 @@ class NotificationsSettingsFragment : PreferenceFragmentCompat() {
         setupLabelFilterPreference()
         setupMotionCamerasPreference()
         setupSoundPreferences()
+        com.asksakis.freegate.push.PushBridge.decorateNotificationSettings(this)
     }
 
     override fun onResume() {

@@ -13,12 +13,28 @@ object FcmReview {
     const val VERSION = "1"
     const val KIND_REVIEW = "review"
     const val KEY_PAYLOAD = "payload"
+    const val KEY_ALSO = "also"
 
     private val passAll = AlertFilter(
         allowAlerts = true,
         allowDetections = true,
         cameraAllowlist = emptySet(),
     )
+
+    /**
+     * Cameras the relay merged into this notification (overlap groups, plan D12). Present only
+     * on a merge, where `payload` is the ORIGINAL review, so the same notification is updated.
+     */
+    fun alsoSeenOn(data: Map<String, String>): List<String> {
+        val raw = data[KEY_ALSO] ?: return emptyList()
+        return try {
+            val a = org.json.JSONArray(raw)
+            List(a.length()) { a.getString(it) }.filter { it.isNotBlank() }
+        } catch (e: org.json.JSONException) {
+            // Relay-produced field; a malformed value just means no "also seen" line.
+            emptyList()
+        }
+    }
 
     /** Null for an unknown version/kind or a payload the parser rejects. */
     fun toAlert(data: Map<String, String>): AlertFilter.Alert? {

@@ -79,7 +79,7 @@ class FrigateConfigFetcher(context: Context) {
      * `fetchCamerasWithZones` and `fetchCameraGroups` paths share the same
      * login + request setup without duplicating it.
      */
-    private suspend fun fetchConfigBody(baseUrl: String): String? =
+    internal suspend fun fetchConfigBody(baseUrl: String): String? =
         withContext(Dispatchers.IO) {
             // Same reasoning as the WebSocket and the snapshot fetch: a failed login
             // still leaves /api/config reachable on deployments that authenticate in a

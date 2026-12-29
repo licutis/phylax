@@ -9,7 +9,8 @@ import org.junit.Test
 /** Mapping from the phone's notification settings to the relay's per-device prefs (context.md, D8). */
 class DevicePrefsTest {
 
-    private val defaults = DevicePrefs.Snapshot(
+    companion object {
+        val defaults = DevicePrefs.Snapshot(
         alerts = true, detections = false,
         cameras = emptySet(), camerasTotal = 0,
         zones = emptySet(), zonesTotal = 0,
@@ -17,7 +18,8 @@ class DevicePrefsTest {
         cooldownGlobal = "120", cooldownCamera = "300",
         listeningSinceMs = 1_726_000_000_000L,
         mutedUntilMs = emptyMap(),
-    )
+        )
+    }
 
     private fun json(s: DevicePrefs.Snapshot): JSONObject = DevicePrefs.toJson(s)
 

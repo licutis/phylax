@@ -39,6 +39,12 @@ class FrigateFcmService : FirebaseMessagingService() {
             return
         }
 
+        val also = FcmReview.alsoSeenOn(message.data)
+        if (also.isNotEmpty()) {
+            updateMerged(alert, also)
+            return
+        }
+
         Log.d(TAG, "Notifying id=${alert.id} camera=${alert.camera} severity=${alert.severity}")
         prefs.edit().putLong(FrigateAlertService.PREF_LAST_ALERT_MS, System.currentTimeMillis()).apply()
         if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
@@ -69,6 +75,28 @@ class FrigateFcmService : FirebaseMessagingService() {
         if (PreferenceManager.getDefaultSharedPreferences(this).getBoolean("notifications_enabled", false)) {
             PushRegisterWorker.enqueue(this)
         }
+    }
+
+    /**
+     * Overlap-group merge (plan D12): the relay re-sends the ORIGINAL review plus the cameras
+     * that also saw it. Update that notification in place (same id, setOnlyAlertOnce, so
+     * it stays silent) and keep the snapshot already shown instead of fetching it again. A
+     * notification the user already dismissed is not brought back.
+     */
+    private fun updateMerged(alert: AlertFilter.Alert, also: List<String>) {
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        val active = nm.activeNotifications.firstOrNull { it.id == alert.id.hashCode() }
+        if (active == null) {
+            Log.d(TAG, "Merge for ${alert.id}: notification already dismissed, not re-posting")
+            return
+        }
+        val extras = active.notification.extras
+        @Suppress("DEPRECATION")
+        val picture = extras.getParcelable<android.graphics.Bitmap>(android.app.Notification.EXTRA_PICTURE)
+            ?: (extras.getParcelable<android.graphics.drawable.Icon>(android.app.Notification.EXTRA_PICTURE_ICON)
+                ?.loadDrawable(this) as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        Log.d(TAG, "Merge into ${alert.id}: also seen on $also")
+        FrigateNotifier(this).notify(alert, tapAction(this), snapshot = picture, alsoSeenOn = also)
     }
 
     companion object {

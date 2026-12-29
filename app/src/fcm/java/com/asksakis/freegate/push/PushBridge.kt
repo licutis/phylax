@@ -3,7 +3,9 @@ package com.asksakis.freegate.push
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
+import androidx.lifecycle.lifecycleScope
 import com.google.firebase.messaging.FirebaseMessaging
+import kotlinx.coroutines.launch
 
 /**
  * Fork build: alerts arrive by FCM from the phylax-fcm-server relay (https://github.com/licutis/phylax-fcm-server), so the WebSocket alert
@@ -31,6 +33,65 @@ object PushBridge {
             // posts nothing gets the app's FCM priority downgraded on Android 13+.
             // Unregistering makes the relay's next send fail UNREGISTERED, and it prunes the FID.
             FirebaseMessaging.getInstance().unregister()
+        }
+    }
+
+    /**
+     * Fork additions to Settings > Notifications: per-camera rules and overlap groups (which
+     * replace the global Cameras / Zones / Objects pickers once the rules exist), and
+     * "Service diagnostics" showing the push path instead of the WebSocket service.
+     */
+    fun decorateNotificationSettings(fragment: androidx.preference.PreferenceFragmentCompat) {
+        val ctx = fragment.requireContext()
+        val cameras = fragment.findPreference<androidx.preference.Preference>("notify_cameras")
+        val category = cameras?.parent
+        if (category != null) {
+            category.addPreference(
+                androidx.preference.Preference(ctx).apply {
+                    key = "push_camera_rules"
+                    title = "Per-camera rules"
+                    summary = "Alerts, detections, objects and zones for each camera"
+                    order = cameras.order - 1
+                    setOnPreferenceClickListener {
+                        fragment.startActivity(CameraRulesActivity.intent(ctx, CameraRulesActivity.SCREEN_RULES)); true
+                    }
+                },
+            )
+            category.addPreference(
+                androidx.preference.Preference(ctx).apply {
+                    key = "push_overlap_groups"
+                    title = "Overlap groups"
+                    summary = "Cameras that see the same area: one notification"
+                    order = cameras.order - 1
+                    setOnPreferenceClickListener {
+                        fragment.startActivity(CameraRulesActivity.intent(ctx, CameraRulesActivity.SCREEN_GROUPS)); true
+                    }
+                },
+            )
+            // Once per-camera rules exist they decide cameras/zones/objects; the global pickers
+            // would only mislead. Alerts/Detections stay: they are the default rule.
+            val rulesActive = CameraRules.loadRules(ctx) != null
+            listOf("notify_cameras", "notify_zones", "notify_labels").forEach {
+                fragment.findPreference<androidx.preference.Preference>(it)?.isVisible = !rulesActive
+            }
+        }
+        // Recognition enrichment runs on the WebSocket listener, which is off in the push build.
+        fragment.findPreference<androidx.preference.Preference>(
+            com.asksakis.freegate.notifications.FrigateAlertService.PREF_ENRICH_NOTIFICATIONS,
+        )?.isVisible = false
+        fragment.findPreference<androidx.preference.Preference>("service_diagnostics")?.apply {
+            summary = "Push registration, relay health, last push"
+            setOnPreferenceClickListener {
+                fragment.lifecycleScope.launch {
+                    val body = PushDiagnostics.report(ctx)
+                    com.asksakis.freegate.ui.FreegateDialogs.builder(ctx)
+                        .setTitle("Push diagnostics")
+                        .setMessage(body)
+                        .setPositiveButton("Close", null)
+                        .show()
+                }
+                true
+            }
         }
     }
 

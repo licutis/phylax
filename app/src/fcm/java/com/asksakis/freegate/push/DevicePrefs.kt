@@ -24,7 +24,41 @@ object DevicePrefs {
         "notify_cooldown_global", "notify_cooldown_camera",
         FrigateAlertService.PREF_LISTENING_SINCE_MS,
         CameraMuteStore.KEY, CameraMuteStore.KEY_GROUP_CAMERAS,
+        CameraRules.KEY_RULES, CameraRules.KEY_GROUPS,
     )
+
+    /** What the relay gets: v2 once per-camera rules exist (after the first migration), else v1. */
+    fun forRelay(context: Context): JSONObject {
+        val snapshot = read(context)
+        val rules = CameraRules.loadRules(context) ?: return toJson(snapshot)
+        return toJsonV2(snapshot, rules, CameraRules.loadGroups(context))
+    }
+
+    /**
+     * Contract v2 (context.md): the default rule comes from the global Alerts/Detections/Objects
+     * settings; every stored camera rule is sent in full, so the relay never has to merge fields.
+     */
+    fun toJsonV2(s: Snapshot, rules: Map<String, CameraRule>, groups: List<OverlapGroup>): JSONObject {
+        val v1 = toJson(s)
+        val default = JSONObject()
+            .put("alerts", s.alerts)
+            .put("detections", s.detections)
+            .put("labels", v1.get("labels"))
+            .put("zones", JSONObject.NULL)
+        val cameras = JSONObject().apply { rules.forEach { (camera, r) -> put(camera, CameraRules.ruleJson(r)) } }
+        val overlap = JSONArray(
+            groups.map { JSONObject().put("name", it.name).put("cameras", JSONArray(it.cameras)).put("window_sec", it.windowSec) },
+        )
+        return JSONObject()
+            .put("version", 2)
+            .put("default", default)
+            .put("cameras", cameras)
+            .put("cooldown_global_sec", v1.get("cooldown_global_sec"))
+            .put("cooldown_camera_sec", v1.get("cooldown_camera_sec"))
+            .put("listening_since", v1.get("listening_since"))
+            .put("muted", v1.get("muted"))
+            .put("overlap_groups", overlap)
+    }
 
     data class Snapshot(
         val alerts: Boolean,

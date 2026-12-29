@@ -78,13 +78,19 @@ class FrigateNotifier(private val context: Context) {
         tapAction: TapAction,
         snapshot: android.graphics.Bitmap? = null,
         description: String? = null,
+        /** Other cameras that saw the same thing, merged into this notification (fork, plan D12). */
+        alsoSeenOn: List<String> = emptyList(),
     ) {
         val channelId = when (alert.severity) {
             AlertFilter.Severity.ALERT -> CHANNEL_ALERTS
             AlertFilter.Severity.DETECTION -> CHANNEL_DETECTIONS
         }
         val title = buildTitle(alert)
-        val subtitle = buildSubtitle(alert)
+        val subtitle = buildSubtitle(alert).let { base ->
+            if (alsoSeenOn.isEmpty()) base
+            else "$base\nAlso seen on: " +
+                alsoSeenOn.joinToString(", ") { com.asksakis.freegate.utils.FrigateNameFormatter.pretty(it) }
+        }
         // Collapsed row shows the first line only; the expanded view (BigText / BigPicture
         // summary) shows the full body.
         val collapsedLine = subtitle.substringBefore('\n')

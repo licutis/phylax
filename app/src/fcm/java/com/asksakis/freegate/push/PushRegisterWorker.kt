@@ -64,7 +64,7 @@ class PushRegisterWorker(context: Context, params: WorkerParameters) : Coroutine
         val body = JSONObject()
             .put("fid", fid)
             .put("label", "${Build.MANUFACTURER} ${Build.MODEL}")
-            .put("prefs", DevicePrefs.toJson(DevicePrefs.read(applicationContext)))
+            .put("prefs", DevicePrefs.forRelay(applicationContext))
             .toString()
             .toRequestBody("application/json".toMediaType())
         val request = Request.Builder().url("$baseUrl/push/register").post(body).build()
@@ -77,15 +77,18 @@ class PushRegisterWorker(context: Context, params: WorkerParameters) : Coroutine
             client.newCall(request).execute().use { response ->
                 when {
                     response.isSuccessful -> {
+                        PushDiagnostics.recordRegistration(applicationContext, fid.takeLast(6), "OK (HTTP ${response.code})")
                         Log.i(TAG, "Registered FID …${fid.takeLast(6)} with $baseUrl")
                         Result.success()
                     }
                     // 4xx won't fix itself by retrying (403 = no client cert accepted).
                     response.code in 400..499 -> {
+                        PushDiagnostics.recordRegistration(applicationContext, fid.takeLast(6), "refused (HTTP ${response.code})")
                         Log.w(TAG, "Relay refused registration: HTTP ${response.code}")
                         Result.failure()
                     }
                     else -> {
+                        PushDiagnostics.recordRegistration(applicationContext, fid.takeLast(6), "relay error (HTTP ${response.code}), retrying")
                         Log.w(TAG, "Relay error HTTP ${response.code}; will retry")
                         Result.retry()
                     }
@@ -93,6 +96,7 @@ class PushRegisterWorker(context: Context, params: WorkerParameters) : Coroutine
             }
         } catch (e: IOException) {
             // Network/TLS failure: WorkManager retries with backoff once connectivity is back.
+            PushDiagnostics.recordRegistration(applicationContext, fid.takeLast(6), "unreachable (${e.javaClass.simpleName}), retrying")
             Log.w(TAG, "Registration failed (${e.javaClass.simpleName}: ${e.message}); will retry")
             Result.retry()
         }
