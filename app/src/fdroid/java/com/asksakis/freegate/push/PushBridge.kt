@@ -1,0 +1,17 @@
+package com.asksakis.freegate.push
+
+import android.content.Context
+
+/**
+ * Upstream builds deliver alerts over the WebSocket service; there is no push path.
+ * The fcm flavor supplies the FCM implementation of this object.
+ */
+object PushBridge {
+    const val HANDLES_ALERTS = false
+
+    @Suppress("UNUSED_PARAMETER")
+    fun sync(context: Context, enabled: Boolean) = Unit
+
+    @Suppress("UNUSED_PARAMETER")
+    fun onMutesChanged(context: Context) = Unit
+}

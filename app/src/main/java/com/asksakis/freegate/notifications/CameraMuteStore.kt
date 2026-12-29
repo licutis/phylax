@@ -138,6 +138,7 @@ class CameraMuteStore private constructor(context: Context) {
             prefs.edit().remove(KEY).apply()
         }
         notifyWidgets()
+        com.asksakis.freegate.push.PushBridge.onMutesChanged(appContext)
     }
 
     /**
@@ -226,6 +227,7 @@ class CameraMuteStore private constructor(context: Context) {
         notifyWidgets()
         if (mutes.isEmpty()) {
             prefs.edit().remove(KEY).apply()
+            com.asksakis.freegate.push.PushBridge.onMutesChanged(appContext)
             return
         }
         val arr = JSONArray()
@@ -237,6 +239,7 @@ class CameraMuteStore private constructor(context: Context) {
             arr.put(JSONObject().put("k", k).put("n", key.name).put("e", expiry))
         }
         prefs.edit().putString(KEY, arr.toString()).apply()
+        com.asksakis.freegate.push.PushBridge.onMutesChanged(appContext)
     }
 
     /** Tell the home screen widgets that show mute state, whoever changed it. */
@@ -251,10 +254,9 @@ class CameraMuteStore private constructor(context: Context) {
          * notification-filter pref.
          */
         const val KEY = "notify_mutes_v1"
-
         /** Expiry of a mute that lasts until it is turned off ([muteUntilTurnedOff]). */
         const val UNTIL_TURNED_OFF = Long.MAX_VALUE
-        private const val KEY_GROUP_CAMERAS = "notify_camera_groups_v1"
+        const val KEY_GROUP_CAMERAS = "notify_camera_groups_v1"
 
         @Volatile
         private var INSTANCE: CameraMuteStore? = null

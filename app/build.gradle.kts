@@ -3,6 +3,12 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
+    id("com.google.gms.google-services")
+}
+
+// Only the fcm flavor ships a google-services.json; github/fdroid stay Firebase-free.
+googleServices {
+    missingGoogleServicesStrategy = com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy.IGNORE
 }
 
 val localProperties = Properties().apply {
@@ -165,6 +171,11 @@ dependencies {
     // WorkManager periodic watchdog that revives the alert FGS when OEM doze kills it.
     implementation(libs.androidx.work.runtime.ktx)
     
+    // Fork: FCM alert delivery (fcm flavor only; no Analytics).
+    "fcmImplementation"(platform("com.google.firebase:firebase-bom:34.19.0"))
+    "fcmImplementation"("com.google.firebase:firebase-messaging")
+    "fcmImplementation"("com.google.firebase:firebase-installations")
+
     testImplementation(libs.junit)
     // The Android org.json is a stub on the JVM, so unit tests need the real library.
     testImplementation(libs.org.json)

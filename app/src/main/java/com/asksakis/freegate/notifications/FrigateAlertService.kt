@@ -881,6 +881,16 @@ class FrigateAlertService : Service() {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
             val enabled = prefs.getBoolean("notifications_enabled", false)
             val intent = Intent(context, FrigateAlertService::class.java)
+            if (com.asksakis.freegate.push.PushBridge.HANDLES_ALERTS) {
+                // Push build: alerts arrive by FCM, so the WebSocket service and its revive
+                // machinery never run. Stop anything left over from before, then let the
+                // push side register (or unregister) with the relay.
+                context.stopService(intent)
+                AlertServiceWatchdogWorker.cancel(context)
+                ServiceReviveReceiver.cancel(context)
+                com.asksakis.freegate.push.PushBridge.sync(context, enabled)
+                return
+            }
             if (enabled) {
                 if (forceRestart) {
                     // Tear down so onCreate runs again on the new profile's state.
