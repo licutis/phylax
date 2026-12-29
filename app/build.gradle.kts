@@ -90,6 +90,24 @@ android {
             // the flavor-specific AndroidManifest override).
             buildConfigField("boolean", "ENABLE_UPDATE_CHECK", "false")
         }
+        create("fcm") {
+            dimension = "distribution"
+            // FCM push build: own package so it installs beside official Phylax and can
+            // register with a self-hosted Firebase project. Override suffix/label via
+            // local.properties (FCM_APPLICATION_ID_SUFFIX, FCM_APP_LABEL) if desired.
+            // No in-app updater (it would offer upstream WebSocket APKs).
+            applicationIdSuffix = localProperties.getProperty("FCM_APPLICATION_ID_SUFFIX")
+                ?.takeIf { it.isNotBlank() }
+                ?: ".fcm"
+            resValue(
+                "string",
+                "app_name",
+                localProperties.getProperty("FCM_APP_LABEL")
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Phylax FCM",
+            )
+            buildConfigField("boolean", "ENABLE_UPDATE_CHECK", "false")
+        }
     }
 
     compileOptions {
