@@ -17,4 +17,14 @@ object PushBridge {
 
     @Suppress("UNUSED_PARAMETER")
     fun onMutesChanged(context: Context) = Unit
+
+    @Suppress("UNUSED_PARAMETER")
+    fun wantsBackfillDetections(context: Context): Boolean? = null
+
+    @Suppress("UNUSED_PARAMETER")
+    fun evaluateBackfillReviews(
+        context: Context,
+        topic: String,
+        envelopes: List<org.json.JSONObject>,
+    ): List<com.asksakis.freegate.notifications.AlertFilter.Alert>? = null
 }

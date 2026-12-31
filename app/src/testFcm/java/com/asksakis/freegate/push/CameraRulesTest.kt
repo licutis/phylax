@@ -1,5 +1,6 @@
 package com.asksakis.freegate.push
 
+import com.asksakis.freegate.notifications.AlertFilter
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,6 +101,55 @@ class CameraRulesTest {
         assertEquals(listOf("garage0"), FcmReview.alsoSeenOn(mapOf("also" to "[\"garage0\"]")))
         assertEquals(emptyList<String>(), FcmReview.alsoSeenOn(mapOf("also" to "nope")))
         assertEquals(emptyList<String>(), FcmReview.alsoSeenOn(emptyMap()))
+    }
+
+    @Test
+    fun `v2 matches enforces per-camera enabled, severity, labels, zones and default fallback`() {
+        val mutedDefault = CameraRule(enabled = true, alerts = false, detections = false, labels = null, zones = null)
+        fun alert(
+            camera: String,
+            severity: AlertFilter.Severity = AlertFilter.Severity.ALERT,
+            labels: List<String> = listOf("person"),
+            zones: List<String> = listOf("drive"),
+        ) = AlertFilter.Alert(
+            id = "1-a",
+            camera = camera,
+            severity = severity,
+            labels = labels,
+            subLabel = null,
+            plate = null,
+            zones = zones,
+            attributes = emptyList(),
+            startTimeSec = 1000.0,
+            estimatedSpeedKph = null,
+            thumbnailPath = null,
+        )
+
+        // Enabled camera with matching label + zone passes even when global default has alerts=false
+        assertTrue(CameraRules.matches(alert("driveway0"), rules, mutedDefault))
+        // Disabled camera drops even when alert would otherwise match
+        assertFalse(CameraRules.matches(alert("indoor0"), rules, mutedDefault))
+        // Severity, label, and zone gates enforced per camera
+        assertFalse(CameraRules.matches(alert("driveway0", severity = AlertFilter.Severity.DETECTION), rules, mutedDefault))
+        assertFalse(CameraRules.matches(alert("driveway0", labels = listOf("dog")), rules, mutedDefault))
+        assertFalse(CameraRules.matches(alert("driveway0", zones = listOf("street")), rules, mutedDefault))
+        // ONVIF sub-label matches bare label and bypasses zone gate; doorbell press passes label gate
+        assertTrue(CameraRules.matches(alert("driveway0", labels = listOf("person: onvif_person"), zones = emptyList()), rules, mutedDefault))
+        assertTrue(CameraRules.matches(alert("driveway0", labels = listOf("visitor: onvif_bell"), zones = emptyList()), rules, mutedDefault))
+        // Unlisted camera falls back to defaultRule
+        assertFalse(CameraRules.matches(alert("unknown0"), rules, mutedDefault))
+        val alertsDefault = mutedDefault.copy(alerts = true)
+        assertTrue(CameraRules.matches(alert("unknown0"), rules, alertsDefault))
+    }
+
+    @Test
+    fun `wantsDetections is true when any enabled camera rule or default wants detections`() {
+        assertFalse(CameraRules.wantsDetections(rules, defaultDetections = false))
+        assertTrue(CameraRules.wantsDetections(rules, defaultDetections = true))
+        val withCamDetections = rules + ("backyard0" to CameraRule(true, alerts = false, detections = true, labels = null, zones = null))
+        assertTrue(CameraRules.wantsDetections(withCamDetections, defaultDetections = false))
+        val disabledDetections = rules + ("off0" to CameraRule(false, alerts = false, detections = true, labels = null, zones = null))
+        assertFalse(CameraRules.wantsDetections(disabledDetections, defaultDetections = false))
     }
 
     private fun JSONArray.strings() = List(length()) { getString(it) }

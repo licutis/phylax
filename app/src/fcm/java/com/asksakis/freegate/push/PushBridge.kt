@@ -133,6 +133,32 @@ object PushBridge {
         }
     }
 
+    /** When v2 per-camera rules are active, fetch detections if any enabled rule (or default) wants them. */
+    fun wantsBackfillDetections(context: Context): Boolean? {
+        val rules = CameraRules.loadRules(context) ?: return null
+        val defaultDetections = PreferenceManager.getDefaultSharedPreferences(context)
+            .getBoolean("notify_detections", false)
+        return CameraRules.wantsDetections(rules, defaultDetections)
+    }
+
+    /** When v2 per-camera rules are active, filter backfill reviews with them instead of global prefs. */
+    fun evaluateBackfillReviews(
+        context: Context,
+        topic: String,
+        envelopes: List<org.json.JSONObject>,
+    ): List<com.asksakis.freegate.notifications.AlertFilter.Alert>? {
+        val rules = CameraRules.loadRules(context) ?: return null
+        val defaultRule = CameraRules.defaultRule(DevicePrefs.read(context))
+        val parser = com.asksakis.freegate.notifications.AlertFilter(
+            allowAlerts = true,
+            allowDetections = true,
+            cameraAllowlist = emptySet(),
+        )
+        return envelopes
+            .mapNotNull { parser.evaluate(topic, it) }
+            .filter { CameraRules.matches(it, rules, defaultRule) }
+    }
+
     /**
      * Re-send this phone's filter settings whenever one changes (cameras, zones, objects,
      * cooldowns, mutes), so the relay enforces what the Settings screen shows.

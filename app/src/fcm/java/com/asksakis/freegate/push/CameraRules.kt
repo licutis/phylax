@@ -3,6 +3,7 @@ package com.asksakis.freegate.push
 import android.content.Context
 import android.util.Log
 import androidx.preference.PreferenceManager
+import com.asksakis.freegate.notifications.AlertFilter
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -113,6 +114,61 @@ object CameraRules {
             Log.w(TAG, "Discarding unreadable overlap groups: ${e.message}")
             emptyList()
         }
+    }
+
+    /** Default v2 rule derived from global Alerts/Detections/Objects prefs for cameras with no rule. */
+    fun defaultRule(snapshot: DevicePrefs.Snapshot): CameraRule {
+        val labels: List<String>? = when {
+            snapshot.labels.isNotEmpty() -> snapshot.labels.sorted()
+            snapshot.labelsTotal > 0 -> emptyList()
+            else -> null
+        }
+        return CameraRule(
+            enabled = true,
+            alerts = snapshot.alerts,
+            detections = snapshot.detections,
+            labels = labels,
+            zones = null,
+        )
+    }
+
+    /** True when the default rule or any enabled per-camera rule asks for detections. */
+    fun wantsDetections(rules: Map<String, CameraRule>, defaultDetections: Boolean): Boolean =
+        defaultDetections || rules.values.any { it.enabled && it.detections }
+
+    /**
+     * Evaluate [alert] against v2 per-camera [rules] (falling back to [defaultRule] for unlisted
+     * cameras), mirroring phylax-fcm-server's per-device v2 filter including ONVIF sub-labels.
+     */
+    fun matches(
+        alert: AlertFilter.Alert,
+        rules: Map<String, CameraRule>,
+        defaultRule: CameraRule,
+    ): Boolean {
+        val rule = rules[alert.camera] ?: defaultRule
+        if (!rule.enabled) return false
+        val severityAllowed = when (alert.severity) {
+            AlertFilter.Severity.ALERT -> rule.alerts
+            AlertFilter.Severity.DETECTION -> rule.detections
+        }
+        if (!severityAllowed) return false
+        if (!labelsMatch(alert.labels, rule.labels)) return false
+        if (!zonesMatch(alert.zones, alert.labels, rule.zones)) return false
+        return true
+    }
+
+    private fun labelsMatch(objects: List<String>, allowed: List<String>?): Boolean {
+        if (allowed == null) return true
+        if (objects.any { it.endsWith(": onvif_bell") }) return true
+        if (allowed.isEmpty()) return false
+        return objects.any { raw -> raw in allowed || raw.substringBefore(':').trim() in allowed }
+    }
+
+    private fun zonesMatch(zones: List<String>, objects: List<String>, allowed: List<String>?): Boolean {
+        if (allowed == null) return true
+        if (objects.any { it.contains(": onvif_") }) return true
+        if (allowed.isEmpty()) return false
+        return zones.any { it in allowed }
     }
 
     private fun JSONArray.strings(): List<String> = List(length()) { getString(it) }

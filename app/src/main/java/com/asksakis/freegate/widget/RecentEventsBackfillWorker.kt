@@ -30,7 +30,9 @@ class RecentEventsBackfillWorker(context: Context, params: WorkerParameters) : C
         val context = applicationContext
         if (!HomeWidgets.hasWidgets(context, RecentEventsWidget::class.java)) return Result.success()
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        val alertsOnly = !prefs.getBoolean("notify_detections", false)
+        val wantsDetections = com.asksakis.freegate.push.PushBridge.wantsBackfillDetections(context)
+            ?: prefs.getBoolean("notify_detections", false)
+        val alertsOnly = !wantsDetections
         val fetcher = ReviewCatchupFetcher(context)
         // In a fresh process the first URL is a guess, so a failure moves on to the other one.
         for (baseUrl in NetworkUtils.getInstance(context).candidateBaseUrls()) {
@@ -44,11 +46,15 @@ class RecentEventsBackfillWorker(context: Context, params: WorkerParameters) : C
 
     private suspend fun fill(baseUrl: String, reviews: List<JSONObject>) {
         val context = applicationContext
-        val filter = AlertFilter.fromPreferences(PreferenceManager.getDefaultSharedPreferences(context))
+        val envelopes = reviews.map { envelope(it) }
+        val parsed = com.asksakis.freegate.push.PushBridge.evaluateBackfillReviews(context, TOPIC, envelopes)
+            ?: run {
+                val filter = AlertFilter.fromPreferences(PreferenceManager.getDefaultSharedPreferences(context))
+                envelopes.mapNotNull { filter.evaluate(TOPIC, it) }
+            }
         val mutes = CameraMuteStore.getInstance(context)
         val groups = mutes.loadGroupCameras()
-        val alerts = reviews
-            .mapNotNull { filter.evaluate(TOPIC, envelope(it)) }
+        val alerts = parsed
             // A muted camera is one the user does not want to hear about now.
             .filterNot { mutes.isCameraMuted(it.camera, groups) }
             .sortedByDescending { it.startTimeSec ?: 0.0 }
