@@ -21,10 +21,9 @@ class ServiceReviveReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         Log.d(TAG, "Alarm fired — attempting service revive")
+        // updateForContext re-arms the next periodic tick when the WebSocket listener is
+        // enabled, and cancels it when notifications are off (or handled by FCM).
         FrigateAlertService.updateForContext(context.applicationContext)
-        // Re-arm the next periodic tick. `setAndAllowWhileIdle` is one-shot, so each
-        // fire has to schedule the next one explicitly.
-        scheduleNext(context.applicationContext)
     }
 
     companion object {
