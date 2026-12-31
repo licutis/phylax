@@ -83,6 +83,10 @@ object PushBridge {
             if (!prefs.contains(key)) isChecked = false
             summary = "Add a recognised name, plate or Frigate description via FCM once it arrives"
         }
+        // WebSocket-only reliability rows: high-priority FCM wakes the app without them.
+        listOf("battery_optimization", "exact_alarms", "oem_background_restrictions").forEach {
+            fragment.findPreference<androidx.preference.Preference>(it)?.isVisible = false
+        }
         fragment.findPreference<androidx.preference.Preference>("service_diagnostics")?.apply {
             summary = "Push registration, relay health, last push"
             setOnPreferenceClickListener {

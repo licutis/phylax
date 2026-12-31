@@ -49,13 +49,17 @@ class NotificationOnboarding(
     fun start() {
         val prefs = prefs ?: return
         pending.clear()
-        if (!prefs.getBoolean(PREF_BATTERY_PROMPTED, false)) {
-            pending += Step.BATTERY
-        }
-        if (OemSettingsIntents.hasCustomBackgroundSettings() &&
-            !prefs.getBoolean(PREF_OEM_PROMPTED, false)
-        ) {
-            pending += Step.OEM
+        // Battery-optimization exemption and OEM background-restriction steps exist only
+        // to keep the WebSocket foreground service alive; FCM wakes the app without them.
+        if (!com.asksakis.freegate.push.PushBridge.HANDLES_ALERTS) {
+            if (!prefs.getBoolean(PREF_BATTERY_PROMPTED, false)) {
+                pending += Step.BATTERY
+            }
+            if (OemSettingsIntents.hasCustomBackgroundSettings() &&
+                !prefs.getBoolean(PREF_OEM_PROMPTED, false)
+            ) {
+                pending += Step.OEM
+            }
         }
         if (includeDnd) {
             pending += Step.DND
