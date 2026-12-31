@@ -37,6 +37,15 @@ import java.util.concurrent.TimeoutException
 class PushRegisterWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (!PushBridge.isFirebaseConfigured(applicationContext)) {
+            Log.w(TAG, "Firebase not configured (missing app/src/fcm/google-services.json)")
+            PushDiagnostics.recordRegistration(
+                applicationContext,
+                fidTail = null,
+                result = "not configured (missing google-services.json)",
+            )
+            return Result.failure()
+        }
         // NetworkUtils publishes LiveData from its constructor, which must happen on main.
         val baseUrl = withContext(Dispatchers.Main) {
             NetworkUtils.getInstance(applicationContext).bestKnownBaseUrl()

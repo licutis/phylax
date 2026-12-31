@@ -2,8 +2,10 @@ package com.asksakis.freegate.push
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.util.Log
 import androidx.preference.PreferenceManager
 import androidx.lifecycle.lifecycleScope
+import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.launch
 
@@ -14,12 +16,26 @@ import kotlinx.coroutines.launch
  */
 object PushBridge {
     const val HANDLES_ALERTS = true
+    private const val TAG = "PushBridge"
 
     // Held strongly: SharedPreferences keeps only weak references to its listeners.
     private var settingsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
+    /** False when built without `app/src/fcm/google-services.json` (FirebaseInitProvider skipped init). */
+    fun isFirebaseConfigured(context: Context): Boolean =
+        FirebaseApp.getApps(context.applicationContext).isNotEmpty()
+
     fun sync(context: Context, enabled: Boolean) {
         watchSettings(context.applicationContext)
+        if (!isFirebaseConfigured(context)) {
+            Log.w(TAG, "Firebase not configured (missing app/src/fcm/google-services.json); skipping FCM sync")
+            PushDiagnostics.recordRegistration(
+                context.applicationContext,
+                fidTail = null,
+                result = "not configured (missing google-services.json)",
+            )
+            return
+        }
         if (enabled) {
             // Registers (or re-syncs) with FCM. onRegistered fires only when that changes
             // something (first registration, new FID), not on an already-registered launch
@@ -110,7 +126,9 @@ object PushBridge {
      */
     fun onMutesChanged(context: Context) {
         val appContext = context.applicationContext
-        if (PreferenceManager.getDefaultSharedPreferences(appContext).getBoolean("notifications_enabled", false)) {
+        if (isFirebaseConfigured(appContext) &&
+            PreferenceManager.getDefaultSharedPreferences(appContext).getBoolean("notifications_enabled", false)
+        ) {
             PushRegisterWorker.enqueue(appContext)
         }
     }
@@ -124,7 +142,10 @@ object PushBridge {
         if (settingsListener != null) return
         val prefs = PreferenceManager.getDefaultSharedPreferences(appContext)
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { p, key ->
-            if (key in DevicePrefs.KEYS && p.getBoolean("notifications_enabled", false)) {
+            if (key in DevicePrefs.KEYS &&
+                isFirebaseConfigured(appContext) &&
+                p.getBoolean("notifications_enabled", false)
+            ) {
                 PushRegisterWorker.enqueue(appContext)
             }
         }

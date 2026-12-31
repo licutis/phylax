@@ -36,6 +36,9 @@ object PushDiagnostics {
         val health = baseUrl?.let { relayHealth(context, it) } ?: "no server configured"
         return buildString {
             appendLine("Transport: FCM (V1, Firebase Installation ID)")
+            if (!PushBridge.isFirebaseConfigured(context)) {
+                appendLine("Firebase: NOT CONFIGURED (add app/src/fcm/google-services.json and rebuild)")
+            }
             appendLine("Installation ID: …${prefs.getString(PREF_FID_TAIL, null) ?: "not reported yet"}")
             appendLine("Endpoint: ${baseUrl ?: "none"}")
             appendLine("Client certificate: ${ClientCertManager.getInstance(context).getSavedAlias() ?: "none selected"}")
